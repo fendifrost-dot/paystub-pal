@@ -1538,7 +1538,9 @@
       if (s.companyId !== companyId) return;
       if (s.employeeId !== employeeId) return;
       if (yearFromInputDate(s.payDate) !== year) return;
-      if (excludePayDate && s.payDate === excludePayDate) return;
+      // A paycheck's YTD counts only stubs paid on or before it. Later saved
+      // stubs must not leak into an earlier check's year-to-date.
+      if (excludePayDate && String(s.payDate) >= String(excludePayDate)) return;
       acc.regularHours  += num(s.regularHours);
       acc.regularPay    += num(s.regularPay);
       acc.overtimeHours += num(s.overtimeHours);
