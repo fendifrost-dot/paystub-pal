@@ -314,7 +314,7 @@ test("salary pays the fixed amount per period with no hours or overtime", functi
   assert.equal(result.payType, "salary");
   assert.equal(result.regularPay, 2800);
   assert.equal(result.overtimePay, 0);
-  assert.equal(result.totalHours, 0);
+  assert.equal(result.totalHours, 80);
   assert.equal(result.grossPay, 2800);
   assert.equal(result.totalDeductions, 0);
   assert.equal(result.netPay, 2800);
