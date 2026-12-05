@@ -879,8 +879,9 @@
       // Salary prints as a fixed amount; hours and rate columns stay blank.
       earningsLines.push({
         desc: "Salary",
-        hours: regularHours, rate: null, current: regularPay,
-        ytdHours: ytd.regularHours, ytd: ytd.regularPay
+        // Hours print only when they are tracked; untracked salary shows the amount alone.
+        hours: regularHours > 0 ? regularHours : null, rate: null, current: regularPay,
+        ytdHours: (regularHours > 0 || ytd.regularHours > 0) ? ytd.regularHours : null, ytd: ytd.regularPay
       });
     } else if (hourlyRate > 0 || regularHours > 0 || ytd.regularPay > 0) {
       earningsLines.push({
@@ -1193,6 +1194,7 @@
     renderWithholdings("deductionRows", model.whLines);
     updateStubMeta({
       stateLabel: model.stateLabel, stateCode: model.stateCode,
+      payType: model.payType,
       grossPay: model.grossPay, totalDeductions: model.totalDeductions, netPay: model.netPay,
       totalHours: model.totalHours,
       ytdGross: model.ytd.grossPay, ytdTotDed: model.ytd.totalDed,
@@ -1459,6 +1461,12 @@
     setText("stubYtdTotalDeductions",  formatMoney(d.ytdTotDed));
     setText("stubYtdNet",              formatMoney(d.ytdNet));
     setText("stubYtdTotalHours",       formatHours(d.ytdHours));
+    // A salaried stub with no tracked hours drops the hour totals entirely.
+    var hoursUntracked = d.payType === "salary" && !(num(d.totalHours) > 0) && !(num(d.ytdHours) > 0);
+    ["stubTotalHoursRow", "stubTotalHrsWorkedRow"].forEach(function (id) {
+      var row = document.getElementById(id);
+      if (row) row.hidden = hoursUntracked;
+    });
 
     // Footer strip: Company • Address line 2 • website (all optional)
     var co       = valueOf("companyName") || "";
