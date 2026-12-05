@@ -1981,6 +1981,21 @@
     return null;
   }
 
+  // html2pdf captures into a box the size of the page minus this margin.
+  // The statement is already a full letter sheet with its own padding, so any
+  // margin here makes that box narrower than the sheet and cuts off the
+  // year-to-date column.
+  function pdfOptions(filename, corporate) {
+    return {
+      margin: [0, 0, 0, 0],
+      filename: filename,
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: { scale: 3, useCORS: true, backgroundColor: "#ffffff" },
+      jsPDF: { unit: "in", format: "letter", orientation: "portrait" },
+      pagebreak: { mode: corporate ? ["css", "legacy"] : ["avoid-all"] }
+    };
+  }
+
   function renderPdf(stubEl, emp, payDate) {
     stubEl.classList.add("pdf-rendering");
     var safeName = (emp && emp.name ? emp.name : "employee")
@@ -1989,14 +2004,7 @@
       .replace(/^-+|-+$/g, "");
     var filename = "paystub-" + safeName + "-" + (payDate || "statement") + ".pdf";
     var corporate = !stubEl.classList.contains("stub-paper");
-    var opt = {
-      margin: [0.3, 0.3, 0.3, 0.3],
-      filename: filename,
-      image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 3, useCORS: true, backgroundColor: "#ffffff" },
-      jsPDF: { unit: "in", format: "letter", orientation: "portrait" },
-      pagebreak: { mode: corporate ? ["css", "legacy"] : ["avoid-all"] }
-    };
+    var opt = pdfOptions(filename, corporate);
     flashButton("generatePdfBtn", "Rendering\u2026", false);
     html2pdf().set(opt).from(stubEl).save()
       .then(function () {
@@ -2068,17 +2076,7 @@
         .replace(/^-+|-+$/g, "");
       var filename = "paystub-" + safeName + "-" + model.payDate + ".pdf";
 
-      var opt = {
-        margin:      [0.3, 0.3, 0.3, 0.3],
-        filename:    filename,
-        image:       { type: "jpeg", quality: 0.98 },
-        // scale 3 renders text noticeably sharper (the PDF embeds a raster
-        // snapshot of the stub; higher scale = less "scanned" softness).
-        html2canvas: { scale: 3, useCORS: true, backgroundColor: "#ffffff" },
-        jsPDF:       { unit: "in", format: "letter", orientation: "portrait" },
-        // Keep the (now content-height) stub on a single page.
-        pagebreak:   { mode: model.statementFormat === "corporate" ? ["css", "legacy"] : ["avoid-all"] }
-      };
+      var opt = pdfOptions(filename, model.statementFormat === "corporate");
 
       flashButton("generatePdfBtn", "Rendering\u2026", false);
 
