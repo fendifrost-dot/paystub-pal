@@ -406,6 +406,71 @@ details.seed-ytd .grid {
 }
 .history-row .h-delete:hover { background: #fef2f2; border-color: #a81f1f; }
 
+/* Corporate deduction editor ------------------------------------------------ */
+
+.ded-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.ded-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 6px 6px 0;
+}
+
+.ded-table td {
+  padding: 4px 6px 4px 0;
+  border-top: 1px solid var(--hairline);
+  vertical-align: middle;
+}
+
+.ded-table input[type="number"] { width: 88px; }
+
+.ded-table input[type="checkbox"] {
+  appearance: auto;
+  -webkit-appearance: checkbox;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  flex: 0 0 auto;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.earn-name {
+  font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+
+.ded-name {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.ded-tag {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 /* =============================================================================
    Preview panel
    ============================================================================= */
@@ -420,6 +485,9 @@ details.seed-ytd .grid {
 /* =============================================================================
    Stub paper (authentic payroll stub look)
    ============================================================================= */
+
+.stub-paper[hidden],
+.stmt-paper[hidden] { display: none !important; }
 
 .stub-paper {
   position: relative;
@@ -771,6 +839,201 @@ details.seed-ytd .grid {
 }
 
 /* =============================================================================
+   Corporate statement of earnings and deductions
+   ============================================================================= */
+
+.stmt-paper {
+  position: relative;
+  width: 8.5in;
+  min-height: 11in;
+  padding: 0.45in 0.48in 0.4in;
+  background: #fff;
+  color: #111;
+  font-family: var(--font-doc);
+  font-size: 7.5pt;
+  line-height: 1.3;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  box-shadow: var(--shadow-paper);
+  font-variant-numeric: tabular-nums;
+}
+
+.stmt-paper.pdf-rendering {
+  box-shadow: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+
+.stmt-paper p { margin: 0; }
+
+.stmt-banner {
+  margin: 0 0 8pt;
+  padding: 4pt 6pt;
+  border: 0.75pt solid #111;
+  font-size: 7.5pt;
+  line-height: 1.35;
+}
+
+.statement-packet {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 8.5in;
+}
+
+.statement-packet .stmt-paper {
+  min-height: 0;
+}
+
+.stmt-kicker {
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 4pt;
+}
+
+.stmt-dist-row {
+  display: grid;
+  grid-template-columns: 1.45fr 1.15fr auto;
+  gap: 8pt;
+  margin: 0 0 1pt;
+}
+
+.stmt-dist-kind {
+  font-size: 7pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.stmt-amt { text-align: right; font-variant-numeric: tabular-nums; }
+
+.stmt-main {
+  display: grid;
+  grid-template-columns: 2.2in 1fr;
+  gap: 0.22in;
+  margin-top: 0.16in;
+}
+
+.stmt-block {
+  margin: 0 0 9pt;
+}
+
+.stmt-block h3 {
+  font-size: 7.5pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 0 0 2pt;
+}
+
+.stmt-kv {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1pt 8pt;
+  margin: 0;
+}
+
+.stmt-kv dt { font-weight: 400; }
+.stmt-kv dd { margin: 0; text-align: right; }
+
+.stmt-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 9pt;
+  font-size: 7.5pt;
+}
+
+.stmt-table th {
+  font-weight: 700;
+  font-size: 7pt;
+  letter-spacing: 0.03em;
+  text-align: left;
+  text-transform: uppercase;
+  border-bottom: 1.25pt solid #111;
+  padding: 2pt 4pt 2pt 0;
+  vertical-align: bottom;
+}
+
+.stmt-table td {
+  padding: 1.5pt 4pt 1.5pt 0;
+  vertical-align: top;
+}
+
+.stmt-table th.num,
+.stmt-table td.num {
+  text-align: right;
+  padding-left: 6pt;
+  padding-right: 0;
+}
+
+.stmt-table tfoot td {
+  border-top: 1pt solid #111;
+  font-weight: 700;
+  padding-top: 3pt;
+}
+
+.stmt-note {
+  font-size: 6.5pt;
+  margin: -6pt 0 8pt;
+}
+
+.stmt-meta {
+  margin-top: 0.08in;
+  font-size: 8pt;
+  line-height: 1.35;
+}
+
+.stmt-meta .paid-to {
+  margin-top: 6pt;
+  font-weight: 700;
+}
+
+.stmt-legal {
+  margin-top: 8pt;
+  font-size: 7.5pt;
+}
+
+.stmt-fine {
+  margin-top: 4pt;
+  font-size: 6.5pt;
+  color: #333;
+}
+
+.stmt-net {
+  margin-top: 0.18in;
+  display: grid;
+  grid-template-columns: 1fr 1.35in 1.45in;
+  border-top: 1.25pt solid #111;
+  padding-top: 6pt;
+}
+
+.stmt-net .lbl {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  align-self: end;
+}
+
+.stmt-net .col {
+  text-align: right;
+}
+
+.stmt-net .sub {
+  display: block;
+  font-size: 6.5pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.stmt-net strong {
+  font-size: 10pt;
+}
+
+/* =============================================================================
    Responsive
    ============================================================================= */
 
@@ -781,7 +1044,8 @@ details.seed-ytd .grid {
     max-height: none;
   }
   .preview { padding: 0.75rem; }
-  .stub-paper {
+  .stub-paper,
+  .stmt-paper {
     width: 100%;
     max-width: 8.5in;
     min-height: auto;
@@ -795,7 +1059,10 @@ details.seed-ytd .grid {
   .app-shell { padding: 0.75rem; gap: 0.75rem; }
   .controls { padding: 1rem; }
   .grid.two-col, .grid.three-col, .grid.four-col { grid-template-columns: 1fr; }
-  .stub-paper { padding: 0.3in; }
+  .stub-paper, .stmt-paper { padding: 0.3in; }
+  .stmt-main { grid-template-columns: 1fr; }
+  .stmt-net { grid-template-columns: 1fr; }
+  .stmt-net .col { text-align: left; }
   .stub-top { grid-template-columns: 1fr; gap: 0.15in; }
   .stub-body { grid-template-columns: 1fr; }
   .stub-left {
@@ -849,7 +1116,8 @@ details.seed-ytd .grid {
     overflow: visible;
   }
 
-  .stub-paper {
+  .stub-paper,
+  .stmt-paper {
     width: 100%;
     max-width: none;
     min-height: auto;
@@ -858,7 +1126,7 @@ details.seed-ytd .grid {
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    page-break-inside: avoid;
+    page-break-inside: auto;
     font-size: 7.5pt;
   }
 
