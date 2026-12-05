@@ -745,7 +745,9 @@
 
   function resetStubEarnings(emp) {
     var latest = emp ? latestStubFor(emp.companyId, emp.id) : null;
-    setVal("regularHours", "");
+    // Salaried hours repeat each period, so carry them from the last stub.
+    var salariedNow = (emp && emp.payType === "salary") || (latest && latest.payType === "salary");
+    setVal("regularHours", salariedNow && latest && latest.regularHours ? String(latest.regularHours) : "");
     setVal("overtimeHours", "");
     setVal("hourlyRate", emp && emp.hourlyRate ? String(emp.hourlyRate) : (latest ? String(latest.hourlyRate || "") : ""));
     setVal("payType", (emp && emp.payType) || (latest && latest.payType) || "hourly");
@@ -777,7 +779,7 @@
     var salaried       = payType === "salary";
     var salaryPerPeriod = numberOf("salaryPerPeriod");
     var hourlyRate     = numberOf("hourlyRate");
-    var regularHours   = salaried ? 0 : numberOf("regularHours");
+    var regularHours   = numberOf("regularHours");
     var overtimeHours  = salaried ? 0 : numberOf("overtimeHours");
     var otMultiplier   = numberOf("otMultiplier", 1.5);
     var federalRate    = numberOf("federalTaxRate", 12);
@@ -877,8 +879,8 @@
       // Salary prints as a fixed amount; hours and rate columns stay blank.
       earningsLines.push({
         desc: "Salary",
-        hours: null, rate: null, current: regularPay,
-        ytdHours: null, ytd: ytd.regularPay
+        hours: regularHours, rate: null, current: regularPay,
+        ytdHours: ytd.regularHours, ytd: ytd.regularPay
       });
     } else if (hourlyRate > 0 || regularHours > 0 || ytd.regularPay > 0) {
       earningsLines.push({

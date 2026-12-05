@@ -240,17 +240,17 @@
               <input id="salaryPerPeriod" type="number" min="0" step="0.01" placeholder="0.00" />
             </label>
           </div>
-          <div class="grid four-col hourly-only">
-            <label>Hourly rate
+          <div class="grid four-col">
+            <label class="hourly-only">Hourly rate
               <input id="hourlyRate" type="number" min="0" step="0.01" placeholder="0.00" />
             </label>
-            <label>Regular hours
+            <label><span class="hourly-only">Regular hours</span><span class="salary-only">Hours worked</span>
               <input id="regularHours" type="number" min="0" step="0.0001" placeholder="0" />
             </label>
-            <label>OT hours
+            <label class="hourly-only">OT hours
               <input id="overtimeHours" type="number" min="0" step="0.0001" placeholder="0" />
             </label>
-            <label>OT multiplier
+            <label class="hourly-only">OT multiplier
               <input id="otMultiplier" type="number" min="1" step="0.1" value="1.5" />
             </label>
           </div>

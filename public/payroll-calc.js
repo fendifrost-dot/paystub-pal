@@ -173,8 +173,9 @@
     var corporate = !!p.corporate;
     var salaried = p.payType === "salary";
     var hourlyRate = num(p.hourlyRate);
-    // A salaried period pays a fixed amount: no hours and no overtime.
-    var regularHours = salaried ? 0 : num(p.regularHours);
+    // A salaried period pays a fixed amount with no overtime. Hours worked
+    // are still recorded for the stub, but they do not change the pay.
+    var regularHours = num(p.regularHours);
     var overtimeHours = salaried ? 0 : num(p.overtimeHours);
     var otMultiplier = num(p.otMultiplier) || 1.5;
     var other = corporate ? computeEarnings(hourlyRate, p.earningInputs || {}) : { lines: [], taxable: 0, nontaxable: 0 };
