@@ -190,6 +190,7 @@
     var best = null;
     var bestEnd = "";
     stubs.forEach(function (s) {
+      if (s.ytdRecord) return;
       if (s.companyId !== companyId || s.employeeId !== employeeId) return;
       if (yearFromInputDate(s.payDate) !== year) return;
       if (!s.periodEnd) return;
@@ -385,6 +386,44 @@
     return companies.find(function (c) { return c.id === activeCompanyId; }) || null;
   }
 
+  // The Active company dropdown is empty until Save company. A typed company
+  // name is enough to create the record the year-to-date and PDF actions need.
+  function ensureActiveCompany() {
+    if (companySelect.value) {
+      var selected = companies.find(function (c) { return c.id === companySelect.value; });
+      if (selected) {
+        activeCompanyId = selected.id;
+        saveString(STORAGE_KEYS.activeCompanyId, activeCompanyId);
+        return selected;
+      }
+    }
+    var current = getActiveCompany();
+    if (current) return current;
+    var name = valueOf("companyName");
+    if (!name) return null;
+    var company = {
+      id: genId(),
+      name: name,
+      address1: valueOf("companyAddress1"),
+      address2: valueOf("companyAddress2"),
+      ein: valueOf("companyEin"),
+      state: valueOf("state") || "IL",
+      website: valueOf("companyWebsite"),
+      statementFormat: valueOf("statementFormat") || "classic",
+      deductions: readDeductionSettings()
+    };
+    companies.push(company);
+    saveData(STORAGE_KEYS.companies, companies);
+    activeCompanyId = company.id;
+    saveString(STORAGE_KEYS.activeCompanyId, activeCompanyId);
+    hydrateCompanySelect();
+    companySelect.value = activeCompanyId;
+    refreshCompanyButtons();
+    refreshEmptyState();
+    updateContext();
+    return getActiveCompany();
+  }
+
   // ===========================================================================
   // Employee CRUD
   // ===========================================================================
@@ -403,13 +442,55 @@
   }
 
   function refreshEmployeeButtons() {
-    var hasSelection = !!employeeSelect.value;
-    document.getElementById("deleteEmployeeBtn").hidden = !hasSelection;
-    // Disable save/new when no company is selected
-    var disabled = !activeCompanyId;
+    var hasEmployee = !!employeeSelect.value || !!valueOf("employeeName");
+    document.getElementById("deleteEmployeeBtn").hidden = !employeeSelect.value;
+    var disabled = !activeCompanyId && !valueOf("companyName");
     document.getElementById("saveEmployeeBtn").disabled = disabled;
-    document.getElementById("newEmployeeBtn").disabled = disabled;
-    document.getElementById("generatePdfBtn").disabled = disabled || !hasSelection;
+    document.getElementById("newEmployeeBtn").disabled = !activeCompanyId;
+    document.getElementById("generatePdfBtn").disabled = disabled || !hasEmployee;
+  }
+
+  function ensureActiveEmployee() {
+    if (!ensureActiveCompany()) return null;
+    var current = getActiveEmployee();
+    if (current) return current;
+    var name = valueOf("employeeName");
+    if (!name) return null;
+    var employee = {
+      id: genId(),
+      companyId: activeCompanyId,
+      name: name,
+      employeeId: valueOf("employeeId"),
+      employeeAddress1: valueOf("employeeAddress1"),
+      employeeAddress2: valueOf("employeeAddress2"),
+      ssnLast4: valueOf("ssnLast4"),
+      federalFilingStatus: valueOf("federalFilingStatus"),
+      federalAllowances: numberOf("federalAllowances"),
+      stateExemptions: numberOf("stateExemptions"),
+      isFederalExempt: valueOf("isFederalExempt"),
+      isStateExempt: valueOf("isStateExempt"),
+      isSocialSecurityExempt: valueOf("isSocialSecurityExempt"),
+      isMedicareExempt: valueOf("isMedicareExempt"),
+      additionalFederal: numberOf("additionalFederal"),
+      hourlyRate: numberOf("hourlyRate"),
+      depositBank: valueOf("depositBank"),
+      depositLast4: valueOf("depositLast4"),
+      deposit2Bank: valueOf("deposit2Bank"),
+      deposit2Last4: valueOf("deposit2Last4"),
+      deposit2Amount: numberOf("deposit2Amount"),
+      ptoAvailable: numberOf("ptoAvailable"),
+      protectedPto: numberOf("protectedPto"),
+      deductions: readDeductionSettings(),
+      seedYtd: readSeedYtd(null)
+    };
+    employees.push(employee);
+    saveData(STORAGE_KEYS.employees, employees);
+    hydrateEmployeeSelect();
+    employeeSelect.value = employee.id;
+    applyEmployee(employee);
+    refreshEmployeeButtons();
+    updateContext();
+    return getActiveEmployee();
   }
 
   function onEmployeeChange() {
@@ -424,8 +505,8 @@
 
   function saveEmployee() {
     try {
-      if (!activeCompanyId) {
-        flashButton("saveEmployeeBtn", "Pick a company first", true);
+      if (!ensureActiveCompany()) {
+        flashButton("saveEmployeeBtn", "Company name required", true);
         return;
       }
       if (!valueOf("employeeName")) {
@@ -605,7 +686,7 @@
   function latestStubFor(companyId, employeeId) {
     if (!companyId || !employeeId) return null;
     return stubs
-      .filter(function (s) { return s.companyId === companyId && s.employeeId === employeeId; })
+      .filter(function (s) { return !s.ytdRecord && s.companyId === companyId && s.employeeId === employeeId; })
       .sort(function (a, b) { return String(b.payDate).localeCompare(String(a.payDate)); })[0] || null;
   }
 
@@ -1240,6 +1321,7 @@
   function generateStub() {
     var model = buildStubModel();
     renderStub(model);
+    refreshEmployeeButtons();
     return model;
   }
 
@@ -1388,6 +1470,7 @@
     CORPORATE_DEDUCTIONS.forEach(function (d) { acc.deductions[d.id] = 0; });
 
     stubs.forEach(function (s) {
+      if (s.ytdRecord) return;
       if (s.companyId !== companyId) return;
       if (s.employeeId !== employeeId) return;
       if (yearFromInputDate(s.payDate) !== year) return;
@@ -1438,13 +1521,22 @@
   function saveStubToHistory(model) {
     try {
       if (!model) model = buildStubModel();
-      if (!model.companyId)  return { ok: false, error: "Pick a company" };
-      if (!model.employeeId) return { ok: false, error: "Pick an employee" };
-      if (!model.payDate)    return { ok: false, error: "Pay date required" };
+      if (!model.companyId)  return { ok: false, error: "Company name required" };
+      if (!model.employeeId) return { ok: false, error: "Employee name required" };
+      if (!model.ytdStatement && !model.payDate) return { ok: false, error: "Pay date required" };
 
-      // Idempotent per (company, employee, payDate)
+      // A paycheck is idempotent per (company, employee, payDate).
+      // A year-to-date record is idempotent per (company, employee, tax year)
+      // and is not a paycheck, so it must not replace one.
       var existingIdx = stubs.findIndex(function (s) {
-        return s.companyId  === model.companyId &&
+        if (model.ytdStatement) {
+          return !!s.ytdRecord &&
+                 s.companyId === model.companyId &&
+                 s.employeeId === model.employeeId &&
+                 s.taxYear === model.taxYear;
+        }
+        return !s.ytdRecord &&
+               s.companyId  === model.companyId &&
                s.employeeId === model.employeeId &&
                s.payDate    === model.payDate;
       });
@@ -1479,6 +1571,8 @@
         deductionAmounts: model.deductionAmounts,
         adviceNumber: model.adviceNumber,
         statementFormat: model.statementFormat,
+        ytdRecord: !!model.ytdStatement,
+        taxYear: model.taxYear || yearFromInputDate(model.payDate),
         federalWH:    model.federalWH,
         stateWH:      model.stateWH,
         socSec:       model.socSec,
@@ -1512,8 +1606,8 @@
       })
       .sort(function (a, b) { return b.payDate.localeCompare(a.payDate); });
 
-    if (!list.length) {
-      root.innerHTML = '<p class="empty-note">No saved stubs yet. Click <strong>Save stub to history</strong> after generating to start accumulating YTD.</p>';
+      if (!list.length) {
+      root.innerHTML = '<p class="empty-note">No saved stubs yet. Generate a PDF to save a paycheck, or use Year-to-date statement to save the year record.</p>';
       return;
     }
 
@@ -1522,7 +1616,7 @@
       var row = document.createElement("div");
       row.className = "history-row";
       row.innerHTML =
-        '<span class="h-date">' + readableDate(s.payDate) + '</span>' +
+        '<span class="h-date">' + (s.ytdRecord ? ("YTD " + (s.taxYear || "")) : readableDate(s.payDate)) + '</span>' +
         '<span class="h-amounts">Gross <strong>' + formatMoney(s.grossPay) +
         '</strong> &nbsp;&bull;&nbsp; Net <strong>' + formatMoney(s.netPay) + '</strong></span>' +
         '<button type="button" class="h-load" data-id="' + s.id + '">Load</button>' +
@@ -1541,6 +1635,11 @@
   function loadStubFromHistory(id) {
     var s = stubs.find(function (x) { return x.id === id; });
     if (!s) return;
+    if (s.ytdRecord) {
+      if (s.payDate) document.getElementById("payDate").value = s.payDate;
+      showYearToDate();
+      return;
+    }
     document.getElementById("payDate").value       = s.payDate || "";
     document.getElementById("periodStart").value   = s.periodStart || "";
     document.getElementById("periodEnd").value     = s.periodEnd || "";
@@ -1675,10 +1774,12 @@
     return {
       ytdStatement: true,
       taxYear: year,
+      companyId: emp.companyId,
+      employeeId: emp.id,
       statementFormat: "corporate",
       identity: identityFromEmployee(emp),
       stateLabel: stateCfg.label,
-      payDate: span.end || "",
+      payDate: span.end || (year + "-12-31"),
       periodStart: span.start || (year + "-01-01"),
       periodEnd: span.end || (year + "-12-31"),
       adviceNumber: "",
@@ -1716,31 +1817,40 @@
   }
 
   function showYearToDate() {
-    var emp = getActiveEmployee();
-    if (!emp) { flashButton("ytdBtn", "Pick an employee", true); return; }
+    var emp = ensureActiveEmployee();
+    if (!emp) {
+      flashButton("ytdBtn", valueOf("companyName") ? "Employee name required" : "Company name required", true);
+      return;
+    }
     var packet = document.getElementById("statementPacket");
     if (packet) { packet.hidden = true; packet.innerHTML = ""; }
     var model = buildYtdModel(emp);
+    var saved = saveStubToHistory(model);
+    if (!saved.ok) { flashButton("ytdBtn", saved.error || "Save failed", true); return; }
     var classic = document.querySelector(".stub-paper");
     if (classic) classic.hidden = true;
     var stmt = document.getElementById("stmtPaper");
     if (stmt) stmt.hidden = false;
     renderCorporateStatement(model, stmt);
-    flashButton("ytdBtn", "YTD shown", false);
+    flashButton("ytdBtn", "YTD saved", false);
   }
 
   function showYearToDateAll() {
+    if (!ensureActiveCompany()) { flashButton("ytdAllBtn", "Company name required", true); return; }
+    if (!companyEmployees().length) ensureActiveEmployee();
     var list = companyEmployees();
-    if (!activeCompanyId) { flashButton("ytdAllBtn", "Pick a company", true); return; }
-    if (!list.length) { flashButton("ytdAllBtn", "No employees", true); return; }
+    if (!list.length) { flashButton("ytdAllBtn", "Employee name required", true); return; }
     var packet = document.getElementById("statementPacket");
     if (!packet) return;
     packet.innerHTML = "";
+    var savedCount = 0;
     list.forEach(function (emp) {
+      var model = buildYtdModel(emp);
+      if (saveStubToHistory(model).ok) savedCount += 1;
       var article = document.createElement("article");
       article.className = "stmt-paper";
       article.setAttribute("role", "document");
-      renderCorporateStatement(buildYtdModel(emp), article);
+      renderCorporateStatement(model, article);
       packet.appendChild(article);
     });
     packet.hidden = false;
@@ -1748,14 +1858,15 @@
     if (classic) classic.hidden = true;
     var stmt = document.getElementById("stmtPaper");
     if (stmt) stmt.hidden = true;
-    flashButton("ytdAllBtn", list.length + " YTD", false);
+    flashButton("ytdAllBtn", savedCount + " YTD saved", savedCount !== list.length);
   }
 
   function createStatementsForAll() {
-    if (!activeCompanyId) { flashButton("batchBtn", "Pick a company", true); return; }
+    if (!ensureActiveCompany()) { flashButton("batchBtn", "Company name required", true); return; }
     if (!valueOf("payDate")) { flashButton("batchBtn", "Pay date required", true); return; }
+    if (!companyEmployees().length) ensureActiveEmployee();
     var list = companyEmployees();
-    if (!list.length) { flashButton("batchBtn", "No employees", true); return; }
+    if (!list.length) { flashButton("batchBtn", "Employee name required", true); return; }
     var proceed = window.confirm(
       "Save a statement for " + list.length + " employee(s) on " + readableDate(valueOf("payDate")) + "?\n\n" +
       "Each person uses the rate, hours, and earnings from their last statement. " +
@@ -1796,6 +1907,43 @@
     flashButton("batchBtn", saved + " saved", saved !== list.length);
   }
 
+  function visibleYtdRoot() {
+    var packet = document.getElementById("statementPacket");
+    if (packet && !packet.hidden && packet.querySelector(".stmt-banner")) return packet;
+    var stmt = document.getElementById("stmtPaper");
+    if (stmt && !stmt.hidden && stmt.querySelector(".stmt-banner")) return stmt;
+    return null;
+  }
+
+  function renderPdf(stubEl, emp, payDate) {
+    stubEl.classList.add("pdf-rendering");
+    var safeName = (emp && emp.name ? emp.name : "employee")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    var filename = "paystub-" + safeName + "-" + (payDate || "statement") + ".pdf";
+    var corporate = !stubEl.classList.contains("stub-paper");
+    var opt = {
+      margin: [0.3, 0.3, 0.3, 0.3],
+      filename: filename,
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: { scale: 3, useCORS: true, backgroundColor: "#ffffff" },
+      jsPDF: { unit: "in", format: "letter", orientation: "portrait" },
+      pagebreak: { mode: corporate ? ["css", "legacy"] : ["avoid-all"] }
+    };
+    flashButton("generatePdfBtn", "Rendering\u2026", false);
+    html2pdf().set(opt).from(stubEl).save()
+      .then(function () {
+        stubEl.classList.remove("pdf-rendering");
+        flashButton("generatePdfBtn", "PDF saved \u2713", false);
+      })
+      .catch(function (err) {
+        stubEl.classList.remove("pdf-rendering");
+        console.error("PDF generation failed:", err);
+        flashButton("generatePdfBtn", "PDF failed", true);
+      });
+  }
+
   function generatePDF() {
     try {
       if (typeof html2pdf === "undefined") {
@@ -1803,9 +1951,25 @@
         return;
       }
 
+      var person = ensureActiveEmployee();
+      if (!person) {
+        flashButton("generatePdfBtn", valueOf("companyName") ? "Employee name required" : "Company name required", true);
+        return;
+      }
+      var ytdRoot = visibleYtdRoot();
+      if (ytdRoot) {
+        if (ytdRoot.id === "statementPacket") {
+          companyEmployees().forEach(function (emp) { saveStubToHistory(buildYtdModel(emp)); });
+        } else {
+          saveStubToHistory(buildYtdModel(person));
+        }
+        renderPdf(ytdRoot, person, valueOf("payDate") || "ytd");
+        return;
+      }
+
       var model = buildStubModel();
-      if (!model.companyId)  { flashButton("generatePdfBtn", "Pick a company", true);   return; }
-      if (!model.employeeId) { flashButton("generatePdfBtn", "Pick an employee", true); return; }
+      if (!model.companyId)  { flashButton("generatePdfBtn", "Company name required", true); return; }
+      if (!model.employeeId) { flashButton("generatePdfBtn", "Employee name required", true); return; }
       if (!model.payDate)    { flashButton("generatePdfBtn", "Pay date required", true); return; }
 
       // 1. Render the preview from the model (YTD reflects this check).
