@@ -111,6 +111,53 @@
     };
   }
 
+  // Split a starting year-to-date seed onto the same rows as a statement.
+  // A lone gross amount stays on regular pay. Overtime and each earnings line
+  // are carried on their own rows once any of those amounts is entered.
+  function foldSeedEarnings(seed, rate, otMultiplier) {
+    seed = seed || {};
+    var hourly = num(rate);
+    var mult = num(otMultiplier) || 1.5;
+    var earnings = {};
+    var taxable = 0;
+    var nontaxable = 0;
+    var anyLine = false;
+    earningsCatalog.forEach(function (item) {
+      var stored = seed.earnings ? seed.earnings[item.id] : null;
+      if (stored != null && stored !== "") anyLine = true;
+      var raw = num(stored);
+      var hours = item.basis === "hours" ? raw : 0;
+      var amount = item.basis === "hours" ? cents(hours * hourly) : cents(raw);
+      earnings[item.id] = { hours: hours, amount: amount };
+      if (item.taxable) taxable += amount;
+      else nontaxable += amount;
+    });
+    var otHours = num(seed.overtimehours);
+    var otSpecified = seed.overtime != null && seed.overtime !== "";
+    if (otHours || otSpecified) anyLine = true;
+    var otPay = otSpecified ? num(seed.overtime) : cents(otHours * hourly * mult);
+    var regularHours = num(seed.hours);
+    var grossSpecified = seed.gross != null && seed.gross !== "";
+    var regularPay = (!anyLine && grossSpecified) ? num(seed.gross) : cents(regularHours * hourly);
+    var pto = earnings.ptoPay || { hours: 0, amount: 0 };
+    taxable = cents(taxable);
+    nontaxable = cents(nontaxable);
+    otPay = cents(otPay);
+    regularPay = cents(regularPay);
+    return {
+      regularHours: regularHours,
+      regularPay: regularPay,
+      overtimeHours: otHours,
+      overtimePay: otPay,
+      earnings: earnings,
+      taxableOther: taxable,
+      nontaxableEarn: nontaxable,
+      grossPay: cents(regularPay + otPay + taxable + nontaxable),
+      ptoHours: pto.hours,
+      ptoPay: pto.amount
+    };
+  }
+
   function defaultDeductionSettings() {
     var settings = {};
     deductionCatalog.forEach(function (item) {
@@ -218,6 +265,7 @@
     deductionCatalog: deductionCatalog,
     earningsCatalog: earningsCatalog,
     defaultDeductionSettings: defaultDeductionSettings,
+    foldSeedEarnings: foldSeedEarnings,
     computeEarnings: computeEarnings,
     computeDeductions: computeDeductions,
     computePeriod: computePeriod

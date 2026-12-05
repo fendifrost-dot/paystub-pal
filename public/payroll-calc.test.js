@@ -111,6 +111,32 @@ test("STD EARNINGS is not taxed and 401(k) does not reduce Social Security", fun
   assert.ok(noRetirement.federalWH > withStd.federalWH);
 });
 
+test("starting year-to-date keeps overtime and each earnings line", function () {
+  const folded = calc.foldSeedEarnings({
+    hours: 80,
+    overtimehours: 10,
+    earnings: { stdEarn: 100, protPto: 2, ptoPay: 4 }
+  }, 30.99, 1.5);
+  assert.equal(folded.regularPay, calc.cents(80 * 30.99));
+  assert.equal(folded.overtimeHours, 10);
+  assert.equal(folded.overtimePay, calc.cents(10 * 30.99 * 1.5));
+  assert.equal(folded.earnings.stdEarn.amount, 100);
+  assert.equal(folded.earnings.protPto.amount, calc.cents(2 * 30.99));
+  assert.equal(folded.earnings.ptoPay.hours, 4);
+  assert.equal(folded.ptoPay, calc.cents(4 * 30.99));
+  assert.equal(folded.nontaxableEarn, 100);
+  assert.equal(
+    folded.grossPay,
+    calc.cents(folded.regularPay + folded.overtimePay + 100 + folded.earnings.protPto.amount + folded.earnings.ptoPay.amount)
+  );
+
+  const lump = calc.foldSeedEarnings({ hours: 80, gross: 5000 }, 30.99, 1.5);
+  assert.equal(lump.regularPay, 5000);
+  assert.equal(lump.overtimePay, 0);
+  assert.equal(lump.earnings.stdEarn.amount, 0);
+  assert.equal(lump.grossPay, 5000);
+});
+
 test("insurance and retirement are a percent of the check, not a typed dollar", function () {
   const off = calc.deductionCatalog.reduce(function (acc, item) {
     acc[item.id] = { on: false, rate: 0 };

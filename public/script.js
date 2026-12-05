@@ -55,6 +55,7 @@
 
   var SEED_YTD_FIELDS = [
     "seedYtdHours", "seedYtdGross",
+    "seedYtdOvertimeHours", "seedYtdOvertime",
     "seedYtdFederal", "seedYtdState",
     "seedYtdSocialSecurity", "seedYtdMedicare",
     "seedYtdPretax", "seedYtdPosttax",
@@ -79,6 +80,7 @@
   // ===========================================================================
   renderEarningsEditor();
   renderDeductionEditor();
+  renderSeedEarnings();
   migrateLegacyData();
   bindEvents();
   setDefaultDates();
@@ -660,6 +662,15 @@
         anySet = true;
       }
     });
+    var earnings = Object.assign({}, out.earnings || {});
+    CORPORATE_EARNINGS.forEach(function (item) {
+      var raw = valueOf("seedYtdEarn_" + item.id);
+      if (raw !== "") {
+        earnings[item.id] = Number(raw) || 0;
+        anySet = true;
+      }
+    });
+    if (Object.keys(earnings).length) out.earnings = earnings;
     return anySet || existing ? out : null;
   }
 
@@ -670,6 +681,27 @@
       if (!el) return;
       el.value = (seed && seed[key] != null) ? String(seed[key]) : "";
     });
+    CORPORATE_EARNINGS.forEach(function (item) {
+      var el = document.getElementById("seedYtdEarn_" + item.id);
+      if (!el) return;
+      var stored = seed && seed.earnings ? seed.earnings[item.id] : null;
+      el.value = stored != null ? String(stored) : "";
+    });
+  }
+
+  function renderSeedEarnings() {
+    var root = document.getElementById("seedEarnings");
+    if (!root) return;
+    var html = "<div class='grid two-col' style='margin-top:0.85rem'>";
+    html += "<label>Seed YTD overtime hours<input id='seedYtdOvertimeHours' type='number' min='0' step='0.0001' placeholder='0' /></label>";
+    html += "<label>Seed YTD overtime pay<input id='seedYtdOvertime' type='number' min='0' step='0.01' placeholder='auto: hours × rate × OT multiplier' /></label>";
+    CORPORATE_EARNINGS.forEach(function (item) {
+      var unit = item.basis === "hours" ? "hours" : "dollars";
+      html += "<label>Seed YTD " + esc(item.label) + " (" + unit + ")" +
+        "<input id='seedYtdEarn_" + item.id + "' type='number' min='0' step='0.01' placeholder='0' /></label>";
+    });
+    html += "</div>";
+    root.innerHTML = html;
   }
 
   // ===========================================================================
@@ -1430,11 +1462,11 @@
     var has = function (k) { return seed[k] != null && seed[k] !== ""; };
     var vf  = function (k) { return Number(seed[k] || 0); };
 
-    var seedHours    = vf("hours");
-    var seedGross    = has("gross")          ? vf("gross")          : seedHours * rate;
+    var folded       = PaystubCalc.foldSeedEarnings(seed, rate, numberOf("otMultiplier", 1.5));
+    var seedGross    = folded.grossPay;
     var seedPretax   = vf("pretax");
     var seedPosttax  = vf("posttax");
-    var seedTaxable  = Math.max(0, seedGross - seedPretax);
+    var seedTaxable  = Math.max(0, folded.regularPay + folded.overtimePay + folded.taxableOther - seedPretax);
     var seedFederal  = has("federal")        ? vf("federal")        : percentage(seedTaxable, fedRate);
     var seedState    = has("state")          ? vf("state")          : percentage(seedTaxable, stRate);
     var seedSocSec   = has("socialsecurity") ? vf("socialsecurity") : percentage(Math.min(seedTaxable, ssBase), SOCIAL_SECURITY_RATE);
@@ -1444,15 +1476,15 @@
       : Math.max(0, seedGross - (seedFederal + seedState + seedSocSec + seedMedicare + seedPretax + seedPosttax));
 
     var acc = {
-      regularHours:  seedHours,
-      regularPay:    seedGross,
-      overtimeHours: 0,
-      overtimePay:   0,
-      ptoHours: 0,
-      ptoPay: 0,
-      taxableOther: 0,
-      nontaxableEarn: 0,
-      earnings: blankEarningRollup(),
+      regularHours:  folded.regularHours,
+      regularPay:    folded.regularPay,
+      overtimeHours: folded.overtimeHours,
+      overtimePay:   folded.overtimePay,
+      ptoHours: folded.ptoHours,
+      ptoPay: folded.ptoPay,
+      taxableOther: folded.taxableOther,
+      nontaxableEarn: folded.nontaxableEarn,
+      earnings: folded.earnings,
 
       federalWH: seedFederal,
       stateWH:   seedState,
@@ -1743,34 +1775,66 @@
     return { start: start, end: end };
   }
 
-  function buildYtdModel(emp) {
+  function buildYtdModel(emp, includeOpenPeriod) {
     var year = yearFromInputDate(valueOf("payDate")) || (new Date()).getFullYear();
-    var roll = rollupYtd(emp.companyId, emp.id, year, null);
-    var gross = cents(roll.regularPay + roll.overtimePay + roll.taxableOther + roll.nontaxableEarn);
+    var bag;
+    var dedLines = [];
+    var usePreview = !!includeOpenPeriod && emp.id === employeeSelect.value && emp.companyId === activeCompanyId;
+    if (usePreview) {
+      var preview = buildStubModel();
+      bag = preview.ytd;
+      (preview.deductionLines || []).forEach(function (line) {
+        var amt = cents(line.ytd);
+        if (amt <= 0) return;
+        dedLines.push({ id: line.id, label: line.label, tax: line.tax, amount: amt, ytd: amt });
+      });
+    } else {
+      var roll = rollupYtd(emp.companyId, emp.id, year, null);
+      bag = {
+        regularHours: roll.regularHours,
+        regularPay: roll.regularPay,
+        overtimeHours: roll.overtimeHours,
+        overtimePay: roll.overtimePay,
+        grossPay: roll.regularPay + roll.overtimePay + roll.taxableOther + roll.nontaxableEarn,
+        federalWH: roll.federalWH,
+        stateWH: roll.stateWH,
+        socSec: roll.socSec,
+        medicare: roll.medicare,
+        pretax: roll.pretax,
+        posttax: roll.posttax,
+        netPay: roll.netPay,
+        earnings: roll.earnings
+      };
+      CORPORATE_DEDUCTIONS.forEach(function (item) {
+        var amt = cents((roll.deductions && roll.deductions[item.id]) || 0);
+        if (amt <= 0) return;
+        dedLines.push({ id: item.id, label: item.label, tax: item.tax, amount: amt, ytd: amt });
+      });
+    }
     var ytdEarnings = {};
+    var earningAmounts = {};
+    var earningHours = {};
     var earnings = CORPORATE_EARNINGS.map(function (item) {
-      var prior = roll.earnings[item.id] || { hours: 0, amount: 0 };
+      var prior = (bag.earnings && bag.earnings[item.id]) || { hours: 0, amount: 0 };
       var hours = num(prior.hours);
       var amount = cents(prior.amount);
       var rate = 0;
       if (item.basis === "hours" && hours) rate = num(emp.hourlyRate) || (amount / hours);
       ytdEarnings[item.id] = { hours: hours, amount: amount };
+      earningAmounts[item.id] = amount;
+      if (item.basis === "hours") earningHours[item.id] = hours;
       return {
         id: item.id, label: item.label, basis: item.basis, taxable: item.taxable,
         hours: hours, rate: rate, amount: amount
       };
     });
-    var dedLines = [];
-    CORPORATE_DEDUCTIONS.forEach(function (item) {
-      var amt = cents((roll.deductions && roll.deductions[item.id]) || 0);
-      if (amt <= 0) return;
-      dedLines.push({ id: item.id, label: item.label, tax: item.tax, amount: amt, ytd: amt });
-    });
     var span = ytdSpan(emp, year);
     var stateCfg = STATE_CONFIG[valueOf("state")] || STATE_CONFIG.IL;
     var prot = ytdEarnings.protPto || { hours: 0, amount: 0 };
-    var pto = ytdEarnings.ptoPay || { hours: 0, amount: 0 };
-    var totalTax = cents(roll.federalWH + roll.stateWH + roll.socSec + roll.medicare);
+    var gross = cents(bag.grossPay);
+    var regularPay = cents(bag.regularPay);
+    var overtimePay = cents(bag.overtimePay);
+    var totalTax = cents(num(bag.federalWH) + num(bag.stateWH) + num(bag.socSec) + num(bag.medicare));
     return {
       ytdStatement: true,
       taxYear: year,
@@ -1784,33 +1848,35 @@
       periodEnd: span.end || (year + "-12-31"),
       adviceNumber: "",
       hourlyRate: num(emp.hourlyRate),
-      regularHours: roll.regularHours,
-      regularPay: cents(roll.regularPay),
-      overtimeHours: roll.overtimeHours,
-      overtimePay: cents(roll.overtimePay),
-      overtimeRate: roll.overtimeHours ? (roll.overtimePay / roll.overtimeHours) : 0,
+      regularHours: num(bag.regularHours),
+      regularPay: regularPay,
+      overtimeHours: num(bag.overtimeHours),
+      overtimePay: overtimePay,
+      overtimeRate: num(bag.overtimeHours) ? (overtimePay / num(bag.overtimeHours)) : 0,
       grossPay: gross,
-      federalWH: cents(roll.federalWH),
-      stateWH: cents(roll.stateWH),
-      socSec: cents(roll.socSec),
-      medicare: cents(roll.medicare),
-      pretax: cents(roll.pretax),
-      posttax: cents(roll.posttax),
-      netPay: cents(roll.netPay),
-      totalHours: num(roll.regularHours) + num(roll.overtimeHours),
+      federalWH: cents(bag.federalWH),
+      stateWH: cents(bag.stateWH),
+      socSec: cents(bag.socSec),
+      medicare: cents(bag.medicare),
+      pretax: cents(bag.pretax),
+      posttax: cents(bag.posttax),
+      netPay: cents(bag.netPay),
+      totalHours: num(bag.regularHours) + num(bag.overtimeHours),
       protPtoHours: prot.hours,
       corporateEarnings: earnings,
+      earningAmounts: earningAmounts,
+      earningHours: earningHours,
       deductionLines: dedLines,
       ytd: {
-        regularPay: cents(roll.regularPay),
-        overtimePay: cents(roll.overtimePay),
+        regularPay: regularPay,
+        overtimePay: overtimePay,
         grossPay: gross,
-        federalWH: cents(roll.federalWH),
-        stateWH: cents(roll.stateWH),
-        socSec: cents(roll.socSec),
-        medicare: cents(roll.medicare),
-        netPay: cents(roll.netPay),
-        totalDed: cents(totalTax + roll.pretax + roll.posttax),
+        federalWH: cents(bag.federalWH),
+        stateWH: cents(bag.stateWH),
+        socSec: cents(bag.socSec),
+        medicare: cents(bag.medicare),
+        netPay: cents(bag.netPay),
+        totalDed: cents(totalTax + num(bag.pretax) + num(bag.posttax)),
         earnings: ytdEarnings
       }
     };
@@ -1824,7 +1890,7 @@
     }
     var packet = document.getElementById("statementPacket");
     if (packet) { packet.hidden = true; packet.innerHTML = ""; }
-    var model = buildYtdModel(emp);
+    var model = buildYtdModel(emp, true);
     var saved = saveStubToHistory(model);
     if (!saved.ok) { flashButton("ytdBtn", saved.error || "Save failed", true); return; }
     var classic = document.querySelector(".stub-paper");
@@ -1845,7 +1911,7 @@
     packet.innerHTML = "";
     var savedCount = 0;
     list.forEach(function (emp) {
-      var model = buildYtdModel(emp);
+      var model = buildYtdModel(emp, emp.id === employeeSelect.value);
       if (saveStubToHistory(model).ok) savedCount += 1;
       var article = document.createElement("article");
       article.className = "stmt-paper";
@@ -1959,9 +2025,9 @@
       var ytdRoot = visibleYtdRoot();
       if (ytdRoot) {
         if (ytdRoot.id === "statementPacket") {
-          companyEmployees().forEach(function (emp) { saveStubToHistory(buildYtdModel(emp)); });
+          companyEmployees().forEach(function (emp) { saveStubToHistory(buildYtdModel(emp, emp.id === person.id)); });
         } else {
-          saveStubToHistory(buildYtdModel(person));
+          saveStubToHistory(buildYtdModel(person, true));
         }
         renderPdf(ytdRoot, person, valueOf("payDate") || "ytd");
         return;
