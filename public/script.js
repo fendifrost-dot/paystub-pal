@@ -951,17 +951,33 @@
   function renderDeductionEditor() {
     var root = document.getElementById("deductionEditor");
     if (!root) return;
-    var html = "<table class='ded-table'><thead><tr>" +
-      "<th>Plan</th><th>Rate</th><th></th></tr></thead><tbody>";
+    var html = "<div class='ded-list'>";
     CORPORATE_DEDUCTIONS.forEach(function (d) {
-      var unit = d.basis === "flat" ? "$ / pay" : "% of gross";
-      var tag = d.tax === "401k" ? "Pre-tax · 401(k)" : (d.tax === "125" ? "Pre-tax · FICA *" : "Post-tax");
-      html += "<tr><td><label class='ded-name'>" +
-        "<input id='ded_" + d.id + "_on' type='checkbox'" + (d.defaultOn ? " checked" : "") + " />" +
-        esc(d.label) + "</label></td><td><input id='ded_" + d.id + "_rate' type='number' min='0' step='0.01' value='" +
-        d.rate + "' /></td><td class='ded-tag'>" + esc(unit) + " · " + esc(tag) + "</td></tr>";
+      var percent = d.basis !== "flat";
+      var hint = percent
+        ? (d.tax === "401k"
+          ? "Percent of this check · pre-tax, income tax only"
+          : (d.tax === "125"
+            ? "Percent of this check · pre-tax insurance"
+            : "Percent of this check · post-tax"))
+        : "Dollars taken from this paycheck";
+      html += "<div class='ded-row'>" +
+        "<div class='ded-plan'>" +
+          "<label class='ded-name'>" +
+            "<input id='ded_" + d.id + "_on' type='checkbox'" + (d.defaultOn ? " checked" : "") + " />" +
+            "<span>" + esc(d.label) + "</span>" +
+          "</label>" +
+          "<span class='ded-tag'>" + esc(hint) + "</span>" +
+        "</div>" +
+        "<div class='ded-rate" + (percent ? "" : " ded-rate--money") + "'>" +
+          (percent ? "" : "<span class='ded-unit'>$</span>") +
+          "<input id='ded_" + d.id + "_rate' type='number' min='0' step='0.01' value='" + d.rate +
+            "' aria-label='" + esc(d.label + (percent ? " percent of this check" : " dollars per paycheck")) + "' />" +
+          (percent ? "<span class='ded-unit'>%</span>" : "") +
+        "</div>" +
+      "</div>";
     });
-    html += "</tbody></table>";
+    html += "</div>";
     root.innerHTML = html;
   }
 

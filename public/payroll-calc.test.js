@@ -111,6 +111,24 @@ test("STD EARNINGS is not taxed and 401(k) does not reduce Social Security", fun
   assert.ok(noRetirement.federalWH > withStd.federalWH);
 });
 
+test("insurance and retirement are a percent of the check, not a typed dollar", function () {
+  const off = calc.deductionCatalog.reduce(function (acc, item) {
+    acc[item.id] = { on: false, rate: 0 };
+    return acc;
+  }, {});
+  off.std = { on: true, rate: 0.22 };
+  off.k401 = { on: true, rate: 6 };
+  const result = period({ deductionSettings: off });
+  const gross = 2479.2;
+  assert.equal(result.grossPay, gross);
+  const std = result.deductionLines.filter(function (line) { return line.id === "std"; })[0];
+  const k401 = result.deductionLines.filter(function (line) { return line.id === "k401"; })[0];
+  assert.equal(std.amount, calc.cents(gross * 0.0022));
+  assert.equal(k401.amount, calc.cents(gross * 0.06));
+  assert.equal(std.basis, "percent");
+  assert.equal(k401.basis, "percent");
+});
+
 test("unchecked plans drop off and flat deductions are dollars per paycheck", function () {
   const result = period({
     deductionSettings: {

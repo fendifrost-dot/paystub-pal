@@ -270,7 +270,7 @@
         <fieldset id="fsCorporate" hidden>
           <legend>Corporate earnings and deductions</legend>
           <p class="field-note" style="margin-bottom: 0.65rem;">
-            Earnings lines print with these names. Hour rows (including <strong>PROT PTO USED</strong>) are paid at the hourly rate. Dollar rows are entered as this period’s amount. <strong>STD EARNINGS</strong> is included in gross and is not taxed. <strong>STD EARN-TXBL</strong> is taxed.
+            Earnings lines print with these names. Hour rows (including <strong>PROT PTO USED</strong>) are paid at the hourly rate. Dollar rows are pay received this period. <strong>STD EARNINGS</strong> is disability pay: it is included in gross and is not taxed. The insurance premium is <strong>INS STD</strong> in the plan list, entered as a percent of the check. <strong>STD EARN-TXBL</strong> is taxed.
           </p>
           <div id="earningsEditor"></div>
           <div class="grid two-col" style="margin-top: 0.85rem;">
@@ -282,8 +282,8 @@
             </label>
           </div>
           <p class="field-note" style="margin: 0.85rem 0 0.65rem;">
-            Starter rates for a large-employer plan. Check a plan to print it, edit the percent (or dollars per paycheck for loan and wage-advance rows), then <strong>Save company</strong> to make this the default and <strong>Save employee</strong> to keep one person’s elections.
-            Items marked * reduce income-tax wages. Insurance items also reduce Social Security and Medicare wages. 401(k) does not.
+            Each insurance, savings, 401(k), and stock row is a <strong>percent of this check</strong>. You set the percent here; the statement prints the dollar amount. Wage advance and 401(k) loan are the only rows entered in dollars, because those are a set amount taken from the paycheck. Check a plan to print it, then <strong>Save company</strong> for the company default or <strong>Save employee</strong> for one person’s elections.
+            Pre-tax insurance reduces income tax, Social Security, and Medicare. 401(k) reduces income tax only.
           </p>
           <div id="deductionEditor"></div>
           <div class="grid two-col" style="margin-top: 0.85rem;">
