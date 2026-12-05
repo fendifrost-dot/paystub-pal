@@ -1185,3 +1185,6 @@ details.seed-ytd .grid {
   .stub-netpay,
   .stub-foot { border-color: #000; }
 }
+
+.salary-only[hidden],
+.hourly-only[hidden] { display: none !important; }

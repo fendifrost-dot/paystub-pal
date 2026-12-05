@@ -298,3 +298,24 @@ test("classic stubs keep a single pre-tax amount and do not add corporate earnin
   assert.equal(result.posttax, 20);
   assert.ok(result.socSec < calc.percentage(2479.2, 6.2));
 });
+
+test("salary pays the fixed amount per period with no hours or overtime", function () {
+  const result = period({
+    corporate: false,
+    payType: "salary",
+    salaryPerPeriod: 2800,
+    regularHours: 80,
+    overtimeHours: 5,
+    federalExempt: true,
+    stateExempt: true,
+    ssExempt: true,
+    medicareExempt: true
+  });
+  assert.equal(result.payType, "salary");
+  assert.equal(result.regularPay, 2800);
+  assert.equal(result.overtimePay, 0);
+  assert.equal(result.totalHours, 0);
+  assert.equal(result.grossPay, 2800);
+  assert.equal(result.totalDeductions, 0);
+  assert.equal(result.netPay, 2800);
+});
