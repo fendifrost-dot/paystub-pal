@@ -84,6 +84,7 @@
   migrateLegacyData();
   bindEvents();
   setDefaultDates();
+  syncPayTypeFields();
   hydrateCompanySelect();
   hydrateEmployeeSelect();
   updateContext();
@@ -137,6 +138,7 @@
     document.getElementById("payDate").addEventListener("change", function () {
       autoCalcPeriod(); generateStub();
     });
+    document.getElementById("payType").addEventListener("change", syncPayTypeFields);
     document.getElementById("payFrequency").addEventListener("change", function () {
       autoCalcPeriod(); generateStub();
     });
@@ -475,6 +477,8 @@
       isMedicareExempt: valueOf("isMedicareExempt"),
       additionalFederal: numberOf("additionalFederal"),
       hourlyRate: numberOf("hourlyRate"),
+      payType: valueOf("payType") || "hourly",
+      salaryPerPeriod: numberOf("salaryPerPeriod"),
       depositBank: valueOf("depositBank"),
       depositLast4: valueOf("depositLast4"),
       deposit2Bank: valueOf("deposit2Bank"),
@@ -533,6 +537,8 @@
         isMedicareExempt:       valueOf("isMedicareExempt"),
         additionalFederal:      numberOf("additionalFederal"),
         hourlyRate:             numberOf("hourlyRate"),
+        payType:                valueOf("payType") || "hourly",
+        salaryPerPeriod:        numberOf("salaryPerPeriod"),
         depositBank:            valueOf("depositBank"),
         depositLast4:           valueOf("depositLast4"),
         deposit2Bank:           valueOf("deposit2Bank"),
@@ -610,6 +616,9 @@
     setVal("deposit2Last4", e.deposit2Last4 || "");
     setVal("deposit2Amount", e.deposit2Amount != null ? String(e.deposit2Amount) : "0");
     setVal("ptoAvailable", e.ptoAvailable != null ? String(e.ptoAvailable) : "0");
+    setVal("payType", e.payType || "hourly");
+    setVal("salaryPerPeriod", e.salaryPerPeriod ? String(e.salaryPerPeriod) : "");
+    syncPayTypeFields();
     setVal("protectedPto", e.protectedPto != null ? String(e.protectedPto) : "0");
     var company = getActiveCompany();
     applyDeductionSettings((company && company.deductions) || null);
@@ -722,6 +731,13 @@
       .sort(function (a, b) { return String(b.payDate).localeCompare(String(a.payDate)); })[0] || null;
   }
 
+  // Show salary or hourly inputs to match the pay type.
+  function syncPayTypeFields() {
+    var salaried = valueOf("payType") === "salary";
+    document.querySelectorAll(".salary-only").forEach(function (el) { el.hidden = !salaried; });
+    document.querySelectorAll(".hourly-only").forEach(function (el) { el.hidden = salaried; });
+  }
+
   function setVal(id, v) {
     var el = document.getElementById(id);
     if (el) el.value = v;
@@ -732,6 +748,9 @@
     setVal("regularHours", "");
     setVal("overtimeHours", "");
     setVal("hourlyRate", emp && emp.hourlyRate ? String(emp.hourlyRate) : (latest ? String(latest.hourlyRate || "") : ""));
+    setVal("payType", (emp && emp.payType) || (latest && latest.payType) || "hourly");
+    setVal("salaryPerPeriod", emp && emp.salaryPerPeriod ? String(emp.salaryPerPeriod) : (latest && latest.salaryPerPeriod ? String(latest.salaryPerPeriod) : ""));
+    syncPayTypeFields();
     setVal("otMultiplier",      latest ? String(latest.otMultiplier || 1.5) : "1.5");
     setVal("pretaxDeductions",  latest ? String(latest.pretax || 0) : "0");
     setVal("postTaxDeductions", latest ? String(latest.posttax || 0) : "0");
@@ -754,9 +773,12 @@
     var stateCode = valueOf("state");
     var stateCfg  = STATE_CONFIG[stateCode] || STATE_CONFIG.IL;
 
+    var payType        = valueOf("payType") === "salary" ? "salary" : "hourly";
+    var salaried       = payType === "salary";
+    var salaryPerPeriod = numberOf("salaryPerPeriod");
     var hourlyRate     = numberOf("hourlyRate");
-    var regularHours   = numberOf("regularHours");
-    var overtimeHours  = numberOf("overtimeHours");
+    var regularHours   = salaried ? 0 : numberOf("regularHours");
+    var overtimeHours  = salaried ? 0 : numberOf("overtimeHours");
     var otMultiplier   = numberOf("otMultiplier", 1.5);
     var federalRate    = numberOf("federalTaxRate", 12);
     var additionalFed  = numberOf("additionalFederal");
@@ -782,6 +804,8 @@
     });
     var calc = PaystubCalc.computePeriod({
       corporate: corporate,
+      payType: payType,
+      salaryPerPeriod: salaryPerPeriod,
       hourlyRate: hourlyRate,
       regularHours: regularHours,
       overtimeHours: overtimeHours,
@@ -849,7 +873,14 @@
     ytd.totalDed   = ytd.federalWH + ytd.stateWH + ytd.socSec + ytd.medicare + ytd.pretax + ytd.posttax;
 
     var earningsLines = [];
-    if (hourlyRate > 0 || regularHours > 0 || ytd.regularPay > 0) {
+    if (salaried) {
+      // Salary prints as a fixed amount; hours and rate columns stay blank.
+      earningsLines.push({
+        desc: "Salary",
+        hours: null, rate: null, current: regularPay,
+        ytdHours: null, ytd: ytd.regularPay
+      });
+    } else if (hourlyRate > 0 || regularHours > 0 || ytd.regularPay > 0) {
       earningsLines.push({
         desc: "Hourly",
         hours: regularHours, rate: hourlyRate, current: regularPay,
@@ -871,7 +902,7 @@
       });
     }
     if (earningsLines.length === 0) {
-      earningsLines.push({ desc: "Hourly", hours: 0, rate: 0, current: 0, ytdHours: 0, ytd: 0 });
+      earningsLines.push({ desc: salaried ? "Salary" : "Hourly", hours: salaried ? null : 0, rate: salaried ? null : 0, current: 0, ytdHours: salaried ? null : 0, ytd: 0 });
     }
 
     var fedStatusCode  = FILING_ABBREV[valueOf("federalFilingStatus")] || "S";
@@ -899,6 +930,7 @@
       stateCode:    stateCfg.code,
 
       // This-period totals (for saving + display)
+      payType: payType, salaryPerPeriod: salaryPerPeriod,
       hourlyRate: hourlyRate, otMultiplier: otMultiplier,
       regularHours: regularHours, regularPay: regularPay,
       overtimeHours: overtimeHours, overtimePay: overtimePay, overtimeRate: overtimeRate,
@@ -1229,7 +1261,7 @@
     if (showSecond) dist += depositRow(bank2 ? "Direct deposit" : "Additional deposit", bank2, last2, extra);
 
     var side =
-      "<section class='stmt-block'><h3>Pay category</h3><p>Hourly</p></section>" +
+      "<section class='stmt-block'><h3>Pay category</h3><p>" + (model.payType === "salary" ? "Salary" : "Hourly") + "</p></section>" +
       "<section class='stmt-block'><h3>PTO</h3><dl class='stmt-kv'>" +
         "<dt>PTO available</dt><dd>" + formatStmtHours(person.ptoAvailable) + "</dd>" +
         "<dt>Prot PTO used</dt><dd>" + formatStmtHours(model.protPtoHours) + "</dd>" +
@@ -1248,7 +1280,7 @@
       "</dl></section>";
 
     var earnRows = "";
-    earnRows += stmtEarnRow("REGULAR EARNING", model.regularHours, model.hourlyRate, model.regularPay, model.ytd.regularPay, true);
+    earnRows += stmtEarnRow(model.payType === "salary" ? "SALARY" : "REGULAR EARNING", model.regularHours, model.hourlyRate, model.regularPay, model.ytd.regularPay, model.payType !== "salary");
     earnRows += stmtEarnRow("OVERTIME EARN", model.overtimeHours, model.overtimeRate, model.overtimePay, model.ytd.overtimePay, true);
     (model.corporateEarnings || []).forEach(function (line) {
       var ytdLine = model.ytd.earnings[line.id] || { hours: 0, amount: 0 };
@@ -1364,10 +1396,10 @@
       var tr = document.createElement("tr");
       tr.innerHTML =
         "<td>" + esc(line.desc) + "</td>" +
-        "<td class='num'>" + formatHours(line.hours) + "</td>" +
-        "<td class='num'>" + formatRate(line.rate)   + "</td>" +
+        "<td class='num'>" + (line.hours == null ? "" : formatHours(line.hours)) + "</td>" +
+        "<td class='num'>" + (line.rate == null ? "" : formatRate(line.rate))   + "</td>" +
         "<td class='num'>" + formatMoney(line.current) + "</td>" +
-        "<td class='num'>" + formatHours(line.ytdHours) + "</td>" +
+        "<td class='num'>" + (line.ytdHours == null ? "" : formatHours(line.ytdHours)) + "</td>" +
         "<td class='num'>" + formatMoney(line.ytd)    + "</td>";
       root.appendChild(tr);
     });
@@ -1581,6 +1613,8 @@
         periodStart:  model.periodStart,
         periodEnd:    model.periodEnd,
         payFrequency: model.payFrequency,
+        payType:      model.payType || "hourly",
+        salaryPerPeriod: model.salaryPerPeriod || 0,
         hourlyRate:   model.hourlyRate,
         otMultiplier: model.otMultiplier,
         regularHours: model.regularHours,
@@ -1677,6 +1711,9 @@
     document.getElementById("periodEnd").value     = s.periodEnd || "";
     document.getElementById("payFrequency").value  = s.payFrequency || "biweekly";
     document.getElementById("hourlyRate").value    = String(s.hourlyRate || "");
+    setVal("payType", s.payType || "hourly");
+    setVal("salaryPerPeriod", s.salaryPerPeriod ? String(s.salaryPerPeriod) : "");
+    syncPayTypeFields();
     document.getElementById("regularHours").value  = String(s.regularHours || "");
     document.getElementById("overtimeHours").value = String(s.overtimeHours || "");
     document.getElementById("otMultiplier").value  = String(s.otMultiplier || 1.5);
@@ -1712,6 +1749,7 @@
   // the YTD dollar fields to drop a period while YTD hours stayed correct.
   var RUN_FIELDS = [
     "payDate", "periodStart", "periodEnd", "payFrequency",
+    "payType", "salaryPerPeriod",
     "hourlyRate", "regularHours", "overtimeHours", "otMultiplier",
     "federalTaxRate", "adviceNumber", "statementFormat",
     "pretaxDeductions", "postTaxDeductions"
@@ -1847,6 +1885,7 @@
       periodStart: span.start || (year + "-01-01"),
       periodEnd: span.end || (year + "-12-31"),
       adviceNumber: "",
+      payType: emp.payType || "hourly",
       hourlyRate: num(emp.hourlyRate),
       regularHours: num(bag.regularHours),
       regularPay: regularPay,
@@ -1958,6 +1997,11 @@
         applyEarningInputs(latest);
       } else if (emp.hourlyRate) {
         setVal("hourlyRate", String(emp.hourlyRate));
+      }
+      if (emp.payType || (latest && latest.payType)) {
+        setVal("payType", emp.payType || latest.payType);
+        var salary = emp.salaryPerPeriod || (latest && latest.salaryPerPeriod);
+        if (salary) setVal("salaryPerPeriod", String(salary));
       }
       var model = buildStubModel();
       if (saveStubToHistory(model).ok) saved += 1;

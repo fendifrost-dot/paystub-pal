@@ -229,7 +229,18 @@
         <!-- Earnings for this stub -->
         <fieldset>
           <legend>Earnings — this period</legend>
-          <div class="grid four-col">
+          <div class="grid two-col">
+            <label>Pay type
+              <select id="payType">
+                <option value="hourly">Hourly</option>
+                <option value="salary">Salary</option>
+              </select>
+            </label>
+            <label class="salary-only">Salary per period
+              <input id="salaryPerPeriod" type="number" min="0" step="0.01" placeholder="0.00" />
+            </label>
+          </div>
+          <div class="grid four-col hourly-only">
             <label>Hourly rate
               <input id="hourlyRate" type="number" min="0" step="0.01" placeholder="0.00" />
             </label>

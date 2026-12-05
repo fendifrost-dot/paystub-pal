@@ -171,12 +171,14 @@
   function computePeriod(input) {
     var p = input || {};
     var corporate = !!p.corporate;
+    var salaried = p.payType === "salary";
     var hourlyRate = num(p.hourlyRate);
-    var regularHours = num(p.regularHours);
-    var overtimeHours = num(p.overtimeHours);
+    // A salaried period pays a fixed amount: no hours and no overtime.
+    var regularHours = salaried ? 0 : num(p.regularHours);
+    var overtimeHours = salaried ? 0 : num(p.overtimeHours);
     var otMultiplier = num(p.otMultiplier) || 1.5;
     var other = corporate ? computeEarnings(hourlyRate, p.earningInputs || {}) : { lines: [], taxable: 0, nontaxable: 0 };
-    var regularPay = regularHours * hourlyRate;
+    var regularPay = salaried ? cents(p.salaryPerPeriod) : regularHours * hourlyRate;
     var overtimeRate = hourlyRate * otMultiplier;
     var overtimePay = overtimeHours * overtimeRate;
     if (corporate) {
@@ -232,6 +234,8 @@
     var pto = other.lines.filter(function (line) { return line.id === "ptoPay"; })[0] || { hours: 0, amount: 0 };
 
     return {
+      payType: salaried ? "salary" : "hourly",
+      regularHours: regularHours,
       regularPay: regularPay,
       overtimeHours: overtimeHours,
       overtimeRate: overtimeRate,
