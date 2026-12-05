@@ -185,6 +185,106 @@ test("Social Security stops at the wage base", function () {
   assert.equal(result.socSec, calc.cents(50 * 0.062));
 });
 
+test("last 6 weeks add 4 overtime hours on a 4.5 hour year-to-date average", function () {
+  // Outside the $30.99 sample. $26 an hour, biweekly, Friday pay dates.
+  // 2026 has 25 biweekly checks from Jan 2 through Dec 4.
+  // The first 22 average 4.5 overtime hours. The last 3 cover six weeks
+  // and each add 4 overtime hours. Year-to-date is the running sum.
+  const rate = 26;
+  const priorChecks = 22;
+  const priorOtHours = 4.5;
+  const recentOtHours = 4;
+  const payDates = ["2026-11-06", "2026-11-20", "2026-12-04"];
+  const ytd = {
+    regularHours: 0,
+    regularPay: 0,
+    overtimeHours: 0,
+    overtimePay: 0,
+    grossPay: 0,
+    federalWH: 0,
+    stateWH: 0,
+    socSec: 0,
+    medicare: 0,
+    netPay: 0,
+    deductions: {}
+  };
+
+  function runCheck(overtimeHours) {
+    const ficaBefore = calc.cents(ytd.regularPay + ytd.overtimePay - (ytd.section125 || 0));
+    const result = period({
+      hourlyRate: rate,
+      regularHours: 80,
+      overtimeHours: overtimeHours,
+      ytdFicaWagesBefore: ficaBefore
+    });
+    ytd.regularHours += 80;
+    ytd.regularPay = calc.cents(ytd.regularPay + result.regularPay);
+    ytd.overtimeHours += result.overtimeHours;
+    ytd.overtimePay = calc.cents(ytd.overtimePay + result.overtimePay);
+    ytd.grossPay = calc.cents(ytd.grossPay + result.grossPay);
+    ytd.federalWH = calc.cents(ytd.federalWH + result.federalWH);
+    ytd.stateWH = calc.cents(ytd.stateWH + result.stateWH);
+    ytd.socSec = calc.cents(ytd.socSec + result.socSec);
+    ytd.medicare = calc.cents(ytd.medicare + result.medicare);
+    ytd.section125 = calc.cents((ytd.section125 || 0) + result.section125);
+    ytd.netPay = calc.cents(ytd.netPay + result.netPay);
+    result.deductionLines.forEach(function (line) {
+      ytd.deductions[line.id] = calc.cents((ytd.deductions[line.id] || 0) + line.amount);
+    });
+    return result;
+  }
+
+  for (let n = 0; n < priorChecks; n += 1) runCheck(priorOtHours);
+  assert.equal(ytd.overtimeHours / priorChecks, 4.5);
+  assert.equal(ytd.overtimeHours, 99);
+  assert.equal(ytd.overtimePay, calc.cents(22 * 4.5 * 26 * 1.5));
+
+  const stubs = payDates.map(function (payDate) {
+    const result = runCheck(recentOtHours);
+    const ded = {};
+    result.deductionLines.forEach(function (line) { ded[line.id] = line; });
+    return {
+      payDate: payDate,
+      overtimeHours: result.overtimeHours,
+      overtimePay: result.overtimePay,
+      regularPay: result.regularPay,
+      grossPay: result.grossPay,
+      netPay: result.netPay,
+      federalWH: result.federalWH,
+      ytdRegularHours: ytd.regularHours,
+      ytdRegularPay: ytd.regularPay,
+      ytdOvertimeHours: ytd.overtimeHours,
+      ytdOvertimePay: ytd.overtimePay,
+      ytdGross: ytd.grossPay,
+      ytdFederal: ytd.federalWH,
+      ytdNet: ytd.netPay,
+      k401: ded.k401.amount,
+      ytd401k: ytd.deductions.k401
+    };
+  });
+
+  assert.equal(stubs.length, 3);
+  stubs.forEach(function (stub) {
+    assert.equal(stub.overtimeHours, 4);
+    assert.equal(stub.overtimePay, 156);
+    assert.equal(stub.regularPay, 2080);
+    assert.equal(stub.grossPay, 2236);
+    assert.equal(stub.netPay, 1489.5);
+    assert.equal(stub.k401, 134.16);
+  });
+
+  assert.deepEqual(stubs.map(function (stub) { return stub.payDate; }), payDates);
+  assert.deepEqual(stubs.map(function (stub) { return stub.ytdOvertimeHours; }), [103, 107, 111]);
+  assert.deepEqual(stubs.map(function (stub) { return stub.ytdOvertimePay; }), [4017, 4173, 4329]);
+  assert.deepEqual(stubs.map(function (stub) { return stub.ytdRegularHours; }), [1840, 1920, 2000]);
+  assert.deepEqual(stubs.map(function (stub) { return stub.ytdRegularPay; }), [47840, 49920, 52000]);
+  assert.deepEqual(stubs.map(function (stub) { return stub.ytdGross; }), [51857, 54093, 56329]);
+  assert.deepEqual(stubs.map(function (stub) { return stub.ytdNet; }), [34544.5, 36034, 37523.5]);
+  assert.equal(stubs[2].ytd401k, 3379.74);
+  assert.equal(stubs[2].federalWH, 242.43);
+  assert.equal(stubs[2].ytdFederal, 6107.17);
+});
+
 test("classic stubs keep a single pre-tax amount and do not add corporate earnings", function () {
   const result = period({
     corporate: false,

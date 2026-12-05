@@ -233,6 +233,7 @@
 
     return {
       regularPay: regularPay,
+      overtimeHours: overtimeHours,
       overtimeRate: overtimeRate,
       overtimePay: overtimePay,
       taxableGross: taxableGross,
