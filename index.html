@@ -265,6 +265,15 @@
             </label>
           </div>
           <div class="grid two-col">
+            <label>Federal withholding ($ per period)
+              <input id="federalWHAmount" type="number" min="0" step="0.01" placeholder="blank = use rate" />
+            </label>
+            <label>State withholding ($ per period)
+              <input id="stateWHAmount" type="number" min="0" step="0.01" placeholder="blank = state rate" />
+            </label>
+          </div>
+          <p class="field-note">Enter a fixed amount when the employee's withholding comes from the W-4 tables instead of a flat rate. Saved with the employee.</p>
+          <div class="grid two-col">
             <label>Pre-tax deductions
               <input id="pretaxDeductions" type="number" min="0" step="0.01" value="0" />
             </label>

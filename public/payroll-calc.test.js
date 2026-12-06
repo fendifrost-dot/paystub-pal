@@ -319,3 +319,20 @@ test("salary pays the fixed amount per period with no hours or overtime", functi
   assert.equal(result.totalDeductions, 0);
   assert.equal(result.netPay, 2800);
 });
+
+test("fixed withholding amounts replace the flat rates (net-guaranteed gross-up)", function () {
+  const result = period({
+    corporate: false,
+    payType: "salary",
+    salaryPerPeriod: 3301.02,
+    federalRate: 12,
+    stateRate: 4.95,
+    federalAmount: "101.81",
+    stateAmount: "146.69"
+  });
+  assert.equal(result.federalWH, 101.81);
+  assert.equal(result.stateWH, 146.69);
+  assert.equal(Math.round(result.socSec * 100) / 100, 204.66);
+  assert.equal(Math.round(result.medicare * 100) / 100, 47.86);
+  assert.equal(Math.round(result.netPay * 100) / 100, 2800);
+});
