@@ -212,8 +212,16 @@
     var ficaWages = Math.max(0, taxableGross - section125);
     var fedTaxable = Math.max(0, fitWages - num(p.federalAllowances) * 20);
     var stTaxable = Math.max(0, fitWages - num(p.stateExemptions) * 10);
-    var federalWH = p.federalExempt ? 0 : percentage(fedTaxable, num(p.federalRate)) + num(p.additionalFederal);
-    var stateWH = p.stateExempt ? 0 : percentage(stTaxable, num(p.stateRate));
+    // A fixed per-period amount (from the employee's actual withholding
+    // calculation) replaces the flat-rate estimate when one is entered.
+    var fedFixed = p.federalAmount != null && p.federalAmount !== "";
+    var stFixed = p.stateAmount != null && p.stateAmount !== "";
+    var federalWH = p.federalExempt ? 0
+      : fedFixed ? cents(p.federalAmount) + num(p.additionalFederal)
+      : percentage(fedTaxable, num(p.federalRate)) + num(p.additionalFederal);
+    var stateWH = p.stateExempt ? 0
+      : stFixed ? cents(p.stateAmount)
+      : percentage(stTaxable, num(p.stateRate));
 
     var year = num(p.year) || 2026;
     var ssBase = SS_WAGE_BASE_BY_YEAR[year] || SS_WAGE_BASE_FALLBACK;
@@ -222,12 +230,12 @@
     var socSec = p.ssExempt ? 0 : percentage(ssTaxable, SOCIAL_SECURITY_RATE);
     var medicare = p.medicareExempt ? 0 : percentage(ficaWages, MEDICARE_RATE);
 
-    if (corporate) {
-      federalWH = cents(federalWH);
-      stateWH = cents(stateWH);
-      socSec = cents(socSec);
-      medicare = cents(medicare);
-    }
+    // Each withholding line is taken in whole cents, as payroll does, so the
+    // printed lines always add up to the printed net pay.
+    federalWH = cents(federalWH);
+    stateWH = cents(stateWH);
+    socSec = cents(socSec);
+    medicare = cents(medicare);
 
     var totalDeductions = federalWH + stateWH + socSec + medicare + pretax + posttax;
     var netPay = Math.max(0, grossPay - totalDeductions);

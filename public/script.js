@@ -476,6 +476,8 @@
       isSocialSecurityExempt: valueOf("isSocialSecurityExempt"),
       isMedicareExempt: valueOf("isMedicareExempt"),
       additionalFederal: numberOf("additionalFederal"),
+      federalWHAmount: valueOf("federalWHAmount"),
+      stateWHAmount: valueOf("stateWHAmount"),
       hourlyRate: numberOf("hourlyRate"),
       payType: valueOf("payType") || "hourly",
       salaryPerPeriod: numberOf("salaryPerPeriod"),
@@ -536,6 +538,8 @@
         isSocialSecurityExempt: valueOf("isSocialSecurityExempt"),
         isMedicareExempt:       valueOf("isMedicareExempt"),
         additionalFederal:      numberOf("additionalFederal"),
+        federalWHAmount:        valueOf("federalWHAmount"),
+        stateWHAmount:          valueOf("stateWHAmount"),
         hourlyRate:             numberOf("hourlyRate"),
         payType:                valueOf("payType") || "hourly",
         salaryPerPeriod:        numberOf("salaryPerPeriod"),
@@ -610,6 +614,8 @@
     document.getElementById("isSocialSecurityExempt").value = e.isSocialSecurityExempt || "no";
     document.getElementById("isMedicareExempt").value       = e.isMedicareExempt || "no";
     document.getElementById("additionalFederal").value      = String(e.additionalFederal || 0);
+    setVal("federalWHAmount", e.federalWHAmount != null ? String(e.federalWHAmount) : "");
+    setVal("stateWHAmount",   e.stateWHAmount   != null ? String(e.stateWHAmount)   : "");
     setVal("depositBank", e.depositBank || "");
     setVal("depositLast4", e.depositLast4 || "");
     setVal("deposit2Bank", e.deposit2Bank || "");
@@ -635,6 +641,8 @@
     document.getElementById("federalAllowances").value = "0";
     document.getElementById("stateExemptions").value = "0";
     document.getElementById("additionalFederal").value = "0";
+    setVal("federalWHAmount", "");
+    setVal("stateWHAmount", "");
     document.getElementById("isFederalExempt").value = "no";
     document.getElementById("isStateExempt").value = "no";
     document.getElementById("isSocialSecurityExempt").value = "no";
@@ -817,6 +825,8 @@
       priorDeductions: roll.deductions || {},
       federalRate: federalRate,
       additionalFederal: additionalFed,
+      federalAmount: valueOf("federalWHAmount"),
+      stateAmount: valueOf("stateWHAmount"),
       federalAllowances: fedAllow,
       stateExemptions: stExemptNum,
       federalExempt: fedExempt,
@@ -1763,7 +1773,7 @@
     "payDate", "periodStart", "periodEnd", "payFrequency",
     "payType", "salaryPerPeriod",
     "hourlyRate", "regularHours", "overtimeHours", "otMultiplier",
-    "federalTaxRate", "adviceNumber", "statementFormat",
+    "federalTaxRate", "federalWHAmount", "stateWHAmount", "adviceNumber", "statementFormat",
     "pretaxDeductions", "postTaxDeductions"
   ];
 
