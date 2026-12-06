@@ -593,16 +593,23 @@ details.seed-ytd .grid {
   opacity: 0.65;
 }
 
-/* Upper-right */
-.stub-wm--1 {
-  top: 1.4in;
-  right: -0.1in;
+/* The mark sits in open space beside the mailing address so it never
+   crosses printed figures. Text a watermark crosses reads as garbage to
+   OCR and document checks. */
+.stub-wm {
+  transform: rotate(-12deg);
 }
 
-/* Middle-left */
+/* Beside the mailing address */
+.stub-wm--1 {
+  top: 1.05in;
+  right: 0.35in;
+}
+
+/* The page has no open band below the figures (the PDF ends at the
+   footer), so the second mark is not drawn. */
 .stub-wm--2 {
-  top: 2.8in;
-  left: 0.4in;
+  display: none;
 }
 
 .stub-paper > *:not(.stub-wm) {

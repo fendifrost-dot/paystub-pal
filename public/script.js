@@ -198,6 +198,9 @@
       if (s.companyId !== companyId || s.employeeId !== employeeId) return;
       if (yearFromInputDate(s.payDate) !== year) return;
       if (!s.periodEnd) return;
+      // Only an earlier paycheck can anchor this one; re-making a stub must
+      // not chain off its own saved copy or a later stub.
+      if (s.payDate >= currentPayDateStr) return;
       if (s.periodEnd >= currentPayDateStr) return;
       if (!best || s.periodEnd > bestEnd) {
         best = s;
@@ -226,6 +229,8 @@
       if (priorEnd) {
         start = addDays(priorEnd, 1);
         end   = addDays(start, span - 1);
+        // A chained period must still end before the pay date.
+        if (!(end < payDate)) { start = null; end = null; }
       }
     }
 
@@ -239,6 +244,19 @@
 
     document.getElementById("periodStart").value = toInputDate(start);
     document.getElementById("periodEnd").value   = toInputDate(end);
+  }
+
+  // Pay period as printed. A missing start date is derived from the end date
+  // and pay frequency so the stub never reads "to MM/DD/YY" alone.
+  function payPeriodText(startStr, endStr, freq) {
+    var end = parseInputDate(endStr);
+    var start = parseInputDate(startStr);
+    if (!start && end) {
+      var span = FREQUENCY_DAYS[freq] || FREQUENCY_DAYS.biweekly;
+      start = addDays(end, -(span - 1));
+    }
+    if (!start || !end) return "--";
+    return readableDate(toInputDate(start)) + " to " + readableDate(toInputDate(end));
   }
 
   function setDefaultDates() {
@@ -1458,7 +1476,7 @@
     setText("stubStateExempt",       valueOf("isStateExempt")   === "yes" ? "Yes" : "No");
 
     setText("stubPayDate",       readableDate(valueOf("payDate")));
-    setText("stubPayPeriod",     readableDate(valueOf("periodStart")) + " to " + readableDate(valueOf("periodEnd")));
+    setText("stubPayPeriod",     payPeriodText(valueOf("periodStart"), valueOf("periodEnd"), valueOf("payFrequency")));
     setText("stubPayFrequency",  FREQUENCY_LABEL[valueOf("payFrequency")] || "--");
     setText("stubState",         d.stateLabel);
 
